@@ -1,0 +1,2 @@
+# Simple Tip Jar Contract
+
