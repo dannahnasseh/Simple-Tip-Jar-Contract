@@ -111,9 +111,7 @@
 
 ;; Creator registration
 (define-public (register-creator (bio (string-ascii 280)))
-  (let (
-    (current-block (stacks-block-height))
-  )
+  (begin
     (asserts! (is-none (map-get? creators { creator: tx-sender })) ERR_ALREADY_VERIFIED)
     (map-set creators
       { creator: tx-sender }
@@ -121,7 +119,7 @@
         verified: false,
         total-received: u0,
         tip-count: u0,
-        created-at: current-block,
+        created-at: stacks-block-height,
         bio: bio
       }
     )
@@ -148,7 +146,6 @@
 ;; Send tip to creator
 (define-public (send-tip (creator principal) (amount uint) (message (optional (string-utf8 140))))
   (let (
-    (current-block (stacks-block-height))
     (tip-id (var-get total-tips-processed))
     (platform-fee (calculate-platform-fee amount))
     (creator-amount (calculate-creator-amount amount))
@@ -170,7 +167,7 @@
         tipper: tx-sender,
         creator: creator,
         amount: amount,
-        timestamp: current-block,
+        timestamp: stacks-block-height,
         message: message
       }
     )
@@ -196,7 +193,6 @@
 ;; Create recurring subscription
 (define-public (create-subscription (creator principal) (amount uint) (interval-blocks uint))
   (let (
-    (current-block (stacks-block-height))
     (creator-data (unwrap! (map-get? creators { creator: creator }) ERR_CREATOR_NOT_FOUND))
   )
     (asserts! (>= amount (var-get min-tip-amount)) ERR_INVALID_AMOUNT)
@@ -212,10 +208,10 @@
       {
         amount: amount,
         interval-blocks: interval-blocks,
-        last-payment: current-block,
-        next-payment: (+ current-block interval-blocks),
+        last-payment: stacks-block-height,
+        next-payment: (+ stacks-block-height interval-blocks),
         active: true,
-        created-at: current-block
+        created-at: stacks-block-height
       }
     )
 
@@ -226,11 +222,10 @@
 ;; Process recurring payment
 (define-public (process-recurring-payment (subscriber principal) (creator principal))
   (let (
-    (current-block (stacks-block-height))
     (subscription (unwrap! (map-get? recurring-subscriptions { subscriber: subscriber, creator: creator }) ERR_SUBSCRIPTION_NOT_FOUND))
   )
     (asserts! (get active subscription) ERR_SUBSCRIPTION_EXPIRED)
-    (asserts! (>= current-block (get next-payment subscription)) ERR_SUBSCRIPTION_EXPIRED)
+    (asserts! (>= stacks-block-height (get next-payment subscription)) ERR_SUBSCRIPTION_EXPIRED)
 
     ;; Process payment from subscriber's balance
     (try! (as-contract (send-tip creator (get amount subscription) none)))
@@ -240,8 +235,8 @@
       { subscriber: subscriber, creator: creator }
       (merge subscription
         {
-          last-payment: current-block,
-          next-payment: (+ current-block (get interval-blocks subscription))
+          last-payment: stacks-block-height,
+          next-payment: (+ stacks-block-height (get interval-blocks subscription))
         }
       )
     )
